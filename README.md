@@ -12,8 +12,7 @@ currently has intermittent version-endpoint timeouts.
 - Azure Container Registry in `rg-workloads`, Sweden Central.
 - Terraform remote state in `sa626plcdptfstate2109/tfstate`.
 - Automatic Terraform plan for same-repository pull requests.
-- Manual Terraform apply only from `main`, with an explicit confirmation and the
-  protected `dev` GitHub environment.
+- Automatic Terraform apply after a reviewed pull request is merged to `main`.
 - Azure Kubernetes Service, Argo CD, and Kubernetes resources are intentionally
   out of scope for this phase.
 
@@ -28,8 +27,7 @@ terraform/environments/dev/
 
 ## Required GitHub configuration
 
-Create a `dev` environment in repository settings and require the repository
-owner to approve deployments. Add these encrypted repository secrets:
+Add these encrypted repository secrets:
 
 ```text
 ARM_CLIENT_ID
@@ -54,8 +52,9 @@ tflint --init
 tflint
 ```
 
-Do not run `terraform apply` locally. The first apply must go through the
-approved GitHub Actions workflow after review.
+Do not run `terraform apply` locally. Merging a reviewed pull request to `main`
+triggers the apply workflow. The workflow creates a plan and applies that exact
+plan in the same run.
 
 ## ACR network posture
 

@@ -18,7 +18,8 @@
 - Keep local operations to format, init, validate, test, provider inspection,
   and plan.
 - Never run `terraform apply`, `destroy`, `import`, or state mutation locally.
-- Apply only through the approved GitHub Actions workflow from `main`.
+- Apply automatically only through the GitHub Actions workflow triggered by a
+  reviewed merge to `main`.
 
 ## Current architecture
 
