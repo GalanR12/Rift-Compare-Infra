@@ -1,20 +1,14 @@
 name: Terraform apply
 
 on:
-  workflow_dispatch:
-    inputs:
-      confirm_apply:
-        description: Select APPLY to request deployment approval
-        required: true
-        default: NO
-        type: choice
-        options:
-          - NO
-          - APPLY
-      reason:
-        description: Reason for this deployment
-        required: true
-        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform-apply.yml"
+      - ".github/workflows/terraform-plan.yml"
+      - ".tflint.hcl"
 
 permissions:
   contents: read
@@ -34,11 +28,11 @@ env:
   TF_INPUT: "false"
 
 jobs:
-  plan:
-    name: Plan approved deployment
-    if: github.ref == 'refs/heads/main' && github.event.inputs.confirm_apply == 'APPLY'
+  apply-dev:
+    name: Deploy dev after merge
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Check out main
@@ -71,7 +65,11 @@ jobs:
         run: terraform validate
         working-directory: terraform/environments/dev
 
-      - name: Create exact deployment plan
+      - name: Test Terraform
+        run: terraform test
+        working-directory: terraform/environments/dev
+
+      - name: Create deployment plan
         shell: bash
         working-directory: terraform/environments/dev
         run: |
@@ -79,62 +77,13 @@ jobs:
           terraform plan -input=false -lock-timeout=5m -out=tfplan -no-color | tee plan.txt
           terraform show -no-color tfplan > plan-summary.txt
           {
-            echo "## Deployment plan awaiting approval: dev"
-            echo "Reason: ${{ github.event.inputs.reason }}"
+            echo "## Terraform deployment plan: dev"
             echo '```text'
             cat plan-summary.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Store exact Terraform plan
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: tfplan-dev
-          path: terraform/environments/dev/tfplan
-          if-no-files-found: error
-          retention-days: 1
-
-  apply:
-    name: Apply dev after environment approval
-    needs: plan
-    environment: dev
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-
-    steps:
-      - name: Check out main
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          ref: main
-
-      - name: Set up Terraform
-        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
-        with:
-          terraform_version: 1.17.3
-          terraform_wrapper: false
-
-      - name: Download exact Terraform plan
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: tfplan-dev
-          path: terraform/environments/dev
-
-      - name: Authenticate to Azure
-        uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          creds: |
-            {
-              "clientId": "${{ secrets.ARM_CLIENT_ID }}",
-              "clientSecret": "${{ secrets.ARM_CLIENT_SECRET }}",
-              "subscriptionId": "${{ secrets.ARM_SUBSCRIPTION_ID }}",
-              "tenantId": "${{ secrets.ARM_TENANT_ID }}"
-            }
-
-      - name: Initialize Terraform
-        run: terraform init -input=false -lock-timeout=5m
-        working-directory: terraform/environments/dev
-
-      - name: Apply exact approved plan
+      - name: Apply exact plan
         run: terraform apply -input=false -lock-timeout=5m tfplan
         working-directory: terraform/environments/dev
 
