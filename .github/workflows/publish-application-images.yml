@@ -1,0 +1,148 @@
+name: Publish application images
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: "Full 40-character lowercase commit SHA from GalanR12/Rift-Compare main"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-application-images
+  cancel-in-progress: false
+
+env:
+  ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+  ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+  ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+  ARM_USE_AZUREAD: "true"
+  ARM_USE_OIDC: "false"
+  APP_REPOSITORY: GalanR12/Rift-Compare
+  APP_REF: ${{ inputs.app_ref }}
+  ACR_NAME: acrplcrcdev
+  DOCKER_BUILDKIT: "1"
+  GIT_TERMINAL_PROMPT: "0"
+
+jobs:
+  publish:
+    name: Build and publish application images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Validate application commit reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "${APP_REF}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::app_ref must be a full 40-character lowercase Git commit SHA."
+            exit 1
+          fi
+
+      - name: Fetch application source
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_dir="$(mktemp -d "${RUNNER_TEMP}/rift-compare-app.XXXXXX")"
+          git -C "${app_dir}" init --quiet
+          git -C "${app_dir}" remote add origin "${GITHUB_SERVER_URL}/${APP_REPOSITORY}.git"
+          git -C "${app_dir}" fetch --depth 1 origin "${APP_REF}"
+          git -C "${app_dir}" checkout --detach FETCH_HEAD
+          resolved_sha="$(git -C "${app_dir}" rev-parse HEAD)"
+          if [[ "${resolved_sha}" != "${APP_REF}" ]]; then
+            echo "::error::Checked out commit ${resolved_sha} does not match app_ref ${APP_REF}."
+            exit 1
+          fi
+          echo "app_dir=${app_dir}" >> "${GITHUB_OUTPUT}"
+
+      - name: Authenticate to Azure
+        uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          creds: |
+            {
+              "clientId": "${{ secrets.ARM_CLIENT_ID }}",
+              "clientSecret": "${{ secrets.ARM_CLIENT_SECRET }}",
+              "subscriptionId": "${{ secrets.ARM_SUBSCRIPTION_ID }}",
+              "tenantId": "${{ secrets.ARM_TENANT_ID }}"
+            }
+
+      - name: Resolve registry login server and authenticate Docker
+        id: acr
+        shell: bash
+        run: |
+          set -euo pipefail
+          login_server="$(az acr show --name "${ACR_NAME}" --query loginServer --output tsv)"
+          if [[ -z "${login_server}" ]]; then
+            echo "::error::Could not resolve the ACR login server."
+            exit 1
+          fi
+          echo "login_server=${login_server}" >> "${GITHUB_OUTPUT}"
+          az acr login --name "${ACR_NAME}"
+
+      - name: Ensure immutable image tags are unused
+        shell: bash
+        env:
+          LOGIN_SERVER: ${{ steps.acr.outputs.login_server }}
+        run: |
+          set -euo pipefail
+          for repository in backend frontend; do
+            image="${LOGIN_SERVER}/${repository}:${APP_REF}"
+            if docker manifest inspect "${image}" >/dev/null 2>&1; then
+              echo "::error::Image ${image} already exists; publish from a new application commit."
+              exit 1
+            fi
+          done
+
+      - name: Build and push backend image
+        shell: bash
+        env:
+          APP_DIR: ${{ steps.source.outputs.app_dir }}
+          LOGIN_SERVER: ${{ steps.acr.outputs.login_server }}
+        run: |
+          set -euo pipefail
+          image="${LOGIN_SERVER}/backend:${APP_REF}"
+          docker build \
+            --pull \
+            --label "org.opencontainers.image.revision=${APP_REF}" \
+            --tag "${image}" \
+            "${APP_DIR}/backend"
+          docker push "${image}"
+
+      - name: Build and push frontend image
+        shell: bash
+        env:
+          APP_DIR: ${{ steps.source.outputs.app_dir }}
+          LOGIN_SERVER: ${{ steps.acr.outputs.login_server }}
+        run: |
+          set -euo pipefail
+          image="${LOGIN_SERVER}/frontend:${APP_REF}"
+          docker build \
+            --pull \
+            --label "org.opencontainers.image.revision=${APP_REF}" \
+            --tag "${image}" \
+            "${APP_DIR}/frontend"
+          docker push "${image}"
+
+      - name: Verify published images and summarize
+        shell: bash
+        env:
+          LOGIN_SERVER: ${{ steps.acr.outputs.login_server }}
+        run: |
+          set -euo pipefail
+          backend_image="${LOGIN_SERVER}/backend:${APP_REF}"
+          frontend_image="${LOGIN_SERVER}/frontend:${APP_REF}"
+          docker manifest inspect "${backend_image}" >/dev/null
+          docker manifest inspect "${frontend_image}" >/dev/null
+          {
+            echo "## Published application images"
+            echo
+            echo "- Source commit: \`${APP_REF}\`"
+            echo "- Backend image: \`${backend_image}\`"
+            echo "- Frontend image: \`${frontend_image}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
