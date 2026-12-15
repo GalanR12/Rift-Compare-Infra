@@ -1,5 +1,4 @@
-# Application workloads remain staged until images and cloud database support
-# are ready. Flip these values in a reviewed pull request when enabling them.
-deploy_application   = false
-enable_migration_job = false
-container_image_tag  = "main"
+# Deploy the immutable application commit whose images are published to ACR.
+deploy_application   = true
+enable_migration_job = true
+container_image_tag  = "e5d72f3943716f70f09887e10b505d4b8cbf9d0d"

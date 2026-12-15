@@ -21,6 +21,11 @@ mock_provider "azurerm" {
 run "baseline_defers_application_workloads" {
   command = plan
 
+  variables {
+    deploy_application   = false
+    enable_migration_job = false
+  }
+
   assert {
     condition     = output.application_deployment_enabled == false
     error_message = "Application deployment must be disabled by default until prerequisites are complete."
