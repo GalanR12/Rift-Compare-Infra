@@ -309,9 +309,9 @@ variable "application_secret_version" {
 }
 
 variable "backend_allowed_hosts" {
-  description = "Comma-separated DJANGO_ALLOWED_HOSTS value passed to the internal backend."
+  description = "Comma-separated DJANGO_ALLOWED_HOSTS value passed to the internal backend, including localhost for Container Apps health probes."
   type        = string
-  default     = ".azurecontainerapps.io"
+  default     = "127.0.0.1,localhost,.azurecontainerapps.io"
 }
 
 variable "backend_csrf_trusted_origins" {

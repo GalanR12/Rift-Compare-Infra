@@ -46,6 +46,15 @@ run "uses_cost_controlled_postgresql_sku_by_default" {
   }
 }
 
+run "backend_health_probe_hosts_are_allowed_by_default" {
+  command = plan
+
+  assert {
+    condition     = contains(split(",", var.backend_allowed_hosts), "127.0.0.1") && contains(split(",", var.backend_allowed_hosts), "localhost")
+    error_message = "Default backend allowed hosts must include localhost and 127.0.0.1 for Container Apps health probes."
+  }
+}
+
 run "reject_larger_postgresql_sku" {
   command = plan
 
