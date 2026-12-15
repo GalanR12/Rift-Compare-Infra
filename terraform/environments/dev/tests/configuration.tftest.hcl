@@ -32,6 +32,27 @@ run "baseline_defers_application_workloads" {
   }
 }
 
+run "uses_cost_controlled_postgresql_sku_by_default" {
+  command = plan
+
+  assert {
+    condition     = var.postgresql_sku_name == "GP_Standard_D2ds_v5"
+    error_message = "The default PostgreSQL SKU must remain the small General Purpose v5 SKU approved for the Azure trial credit."
+  }
+}
+
+run "reject_larger_postgresql_sku" {
+  command = plan
+
+  variables {
+    postgresql_sku_name = "GP_Standard_D4ds_v5"
+  }
+
+  expect_failures = [
+    var.postgresql_sku_name,
+  ]
+}
+
 run "application_workloads_can_be_enabled" {
   command = plan
 

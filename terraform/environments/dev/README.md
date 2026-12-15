@@ -75,6 +75,7 @@
 | <a name="input_postgresql_backup_retention_days"></a> [postgresql\_backup\_retention\_days](#input\_postgresql\_backup\_retention\_days) | PostgreSQL automated backup retention in days. | `number` | `7` | no |
 | <a name="input_postgresql_database_name"></a> [postgresql\_database\_name](#input\_postgresql\_database\_name) | Application database created on the PostgreSQL Flexible Server. | `string` | `"rift_compare"` | no |
 | <a name="input_postgresql_server_name"></a> [postgresql\_server\_name](#input\_postgresql\_server\_name) | Globally unique PostgreSQL Flexible Server name. | `string` | `"psql-plc-rift-dev-2109"` | no |
+| <a name="input_postgresql_sku_name"></a> [postgresql\_sku\_name](#input\_postgresql\_sku\_name) | Small General Purpose PostgreSQL SKU used to stay within the Azure trial credit while retaining support in swedencentral. | `string` | `"GP_Standard_D2ds_v5"` | no |
 | <a name="input_postgresql_subnet_name"></a> [postgresql\_subnet\_name](#input\_postgresql\_subnet\_name) | Name of the delegated subnet used by PostgreSQL Flexible Server. | `string` | `"snet-plc-pg-dev"` | no |
 | <a name="input_postgresql_subnet_prefix"></a> [postgresql\_subnet\_prefix](#input\_postgresql\_subnet\_prefix) | CIDR prefix for the PostgreSQL Flexible Server subnet. | `string` | `"10.42.2.0/24"` | no |
 | <a name="input_virtual_network_address_space"></a> [virtual\_network\_address\_space](#input\_virtual\_network\_address\_space) | Address space assigned to the workload virtual network. | `string` | `"10.42.0.0/16"` | no |

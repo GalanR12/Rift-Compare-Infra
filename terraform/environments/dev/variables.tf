@@ -183,6 +183,17 @@ variable "postgresql_server_name" {
   }
 }
 
+variable "postgresql_sku_name" {
+  description = "Small General Purpose PostgreSQL SKU used to stay within the Azure trial credit while retaining support in swedencentral."
+  type        = string
+  default     = "GP_Standard_D2ds_v5"
+
+  validation {
+    condition     = contains(["GP_Standard_D2ds_v5", "GP_Standard_D2ads_v5"], var.postgresql_sku_name)
+    error_message = "Use one of the approved small General Purpose v5 PostgreSQL SKUs: GP_Standard_D2ds_v5 or GP_Standard_D2ads_v5."
+  }
+}
+
 variable "postgresql_database_name" {
   description = "Application database created on the PostgreSQL Flexible Server."
   type        = string

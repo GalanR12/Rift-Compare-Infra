@@ -16,11 +16,13 @@ module "postgresql" {
   location            = var.location
   resource_group_name = data.azurerm_resource_group.workloads.name
 
-  sku_name          = "B_Standard_B1ms"
-  server_version    = "16"
-  create_mode       = "Default"
-  storage_mb        = 32768
-  auto_grow_enabled = true
+  sku_name       = var.postgresql_sku_name
+  server_version = "16"
+  create_mode    = "Default"
+  storage_mb     = 32768
+  # Keep the provisioned storage capped so the Azure trial credit is not
+  # consumed by unexpected automatic growth.
+  auto_grow_enabled = false
 
   administrator_login               = var.postgresql_admin_login
   administrator_password_wo         = ephemeral.random_password.postgresql_admin.result
