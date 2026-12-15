@@ -1,0 +1,84 @@
+mock_provider "azapi" {}
+
+mock_provider "azurerm" {
+  mock_data "azurerm_client_config" {
+    defaults = {
+      object_id       = "00000000-0000-0000-0000-000000000001"
+      subscription_id = "00000000-0000-0000-0000-000000000002"
+      tenant_id       = "00000000-0000-0000-0000-000000000003"
+    }
+  }
+
+  mock_data "azurerm_resource_group" {
+    defaults = {
+      id       = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-workloads"
+      location = "swedencentral"
+      name     = "rg-workloads"
+    }
+  }
+}
+
+run "baseline_defers_application_workloads" {
+  command = plan
+
+  assert {
+    condition     = output.application_deployment_enabled == false
+    error_message = "Application deployment must be disabled by default until prerequisites are complete."
+  }
+
+  assert {
+    condition     = output.frontend_container_app_url == null
+    error_message = "Frontend Container App URL must be absent while deployment is disabled."
+  }
+}
+
+run "application_workloads_can_be_enabled" {
+  command = plan
+
+  variables {
+    container_image_tag  = "test-sha"
+    deploy_application   = true
+    enable_migration_job = true
+  }
+
+  assert {
+    condition     = output.application_deployment_enabled == true
+    error_message = "Application deployment output must reflect the enabled toggle."
+  }
+}
+
+run "reject_invalid_registry_name" {
+  command = plan
+
+  variables {
+    container_registry_name = "invalid-name"
+  }
+
+  expect_failures = [
+    var.container_registry_name,
+  ]
+}
+
+run "reject_invalid_container_apps_subnet" {
+  command = plan
+
+  variables {
+    container_apps_subnet_prefix = "not-a-cidr"
+  }
+
+  expect_failures = [
+    var.container_apps_subnet_prefix,
+  ]
+}
+
+run "reject_invalid_image_tag" {
+  command = plan
+
+  variables {
+    container_image_tag = "bad tag!"
+  }
+
+  expect_failures = [
+    var.container_image_tag,
+  ]
+}
