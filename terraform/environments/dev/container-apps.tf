@@ -4,6 +4,7 @@ module "container_app_environment" {
   name                = var.container_apps_environment_name
   location            = var.location
   resource_group_name = data.azurerm_resource_group.workloads.name
+  parent_id           = data.azurerm_resource_group.workloads.id
 
   vnet_configuration = {
     infrastructure_subnet_id = module.virtual_network.subnets["container_apps"].resource_id
@@ -69,6 +70,12 @@ module "frontend_container_app" {
         image  = "${module.container_registry.login_server}/${var.frontend_image_repository}:${var.container_image_tag}"
         cpu    = 0.25
         memory = "0.5Gi"
+        env = [
+          {
+            name  = "BACKEND_UPSTREAM"
+            value = module.backend_container_app[0].fqdn_url
+          },
+        ]
         readiness_probes = [
           {
             port                    = 8080
@@ -151,6 +158,7 @@ module "backend_container_app" {
       identity            = module.identity_backend.resource_id
       key_vault_secret_id = "${module.key_vault.uri}secrets/django-secret-key"
     }
+    # Seeded manually in Key Vault; intentionally not managed by Terraform.
     riot_api_key = {
       name                = "riot-api-key"
       identity            = module.identity_backend.resource_id

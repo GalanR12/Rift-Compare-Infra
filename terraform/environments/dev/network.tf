@@ -21,8 +21,9 @@ module "virtual_network" {
       ]
     }
     postgresql = {
-      name             = var.postgresql_subnet_name
-      address_prefixes = [var.postgresql_subnet_prefix]
+      name              = var.postgresql_subnet_name
+      address_prefixes  = [var.postgresql_subnet_prefix]
+      service_endpoints = ["Microsoft.Storage"]
       delegations = [
         {
           name = "postgresql-flexible-server"
