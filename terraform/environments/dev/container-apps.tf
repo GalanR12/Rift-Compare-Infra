@@ -4,6 +4,7 @@ module "container_app_environment" {
   name                = var.container_apps_environment_name
   location            = var.location
   resource_group_name = data.azurerm_resource_group.workloads.name
+  parent_id           = data.azurerm_resource_group.workloads.id
 
   vnet_configuration = {
     infrastructure_subnet_id = module.virtual_network.subnets["container_apps"].resource_id
