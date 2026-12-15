@@ -73,7 +73,7 @@ module "frontend_container_app" {
         env = [
           {
             name  = "BACKEND_UPSTREAM"
-            value = module.backend_container_app[0].fqdn_url
+            value = replace(module.backend_container_app[0].fqdn_url, "https://", "http://")
           },
         ]
         readiness_probes = [
@@ -135,10 +135,13 @@ module "backend_container_app" {
   ]
 
   ingress = {
+    # Backend ingress is internal-only. Use HTTP inside the Container Apps
+    # environment boundary because the image's public CA bundle cannot verify
+    # the environment's internal workload certificate.
     external_enabled           = false
     target_port                = 8000
     transport                  = "http"
-    allow_insecure_connections = false
+    allow_insecure_connections = true
     traffic_weight = [
       {
         latest_revision = true
@@ -259,6 +262,7 @@ module "migration_job" {
   location                              = var.location
   resource_group_name                   = data.azurerm_resource_group.workloads.name
   container_app_environment_resource_id = module.container_app_environment.resource_id
+  workload_profile_name                 = "Consumption"
 
   managed_identities = {
     user_assigned_resource_ids = [module.identity_backend.resource_id]
