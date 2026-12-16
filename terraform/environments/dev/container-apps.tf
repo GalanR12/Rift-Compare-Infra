@@ -53,6 +53,16 @@ module "frontend_container_app" {
     target_port                = 8080
     transport                  = "http"
     allow_insecure_connections = false
+    custom_domains = [
+      {
+        name                     = "wandata.pl"
+        certificate_binding_type = "Disabled"
+      },
+      {
+        name                     = "www.wandata.pl"
+        certificate_binding_type = "Disabled"
+      },
+    ]
     traffic_weight = [
       {
         latest_revision = true
