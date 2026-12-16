@@ -15,6 +15,21 @@ module "container_app_environment" {
     resource_id = module.log_analytics.resource_id
   }
 
+  managed_certificates = {
+    wandata_pl = {
+      name                      = "wandata-pl"
+      location                  = var.location
+      subject_name              = "wandata.pl"
+      domain_control_validation = "HTTP"
+    }
+    www_wandata_pl = {
+      name                      = "www-wandata-pl"
+      location                  = var.location
+      subject_name              = "www.wandata.pl"
+      domain_control_validation = "CNAME"
+    }
+  }
+
   zone_redundant   = false
   enable_telemetry = false
   tags             = local.common_tags
@@ -56,11 +71,13 @@ module "frontend_container_app" {
     custom_domains = [
       {
         name                     = "wandata.pl"
-        certificate_binding_type = "Disabled"
+        certificate_binding_type = "SniEnabled"
+        certificate_id           = module.container_app_environment.managed_certificate_resource_ids["wandata_pl"].id
       },
       {
         name                     = "www.wandata.pl"
-        certificate_binding_type = "Disabled"
+        certificate_binding_type = "SniEnabled"
+        certificate_id           = module.container_app_environment.managed_certificate_resource_ids["www_wandata_pl"].id
       },
     ]
     traffic_weight = [
